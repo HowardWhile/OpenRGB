@@ -454,7 +454,7 @@ void MSIMotherboard761Controller::SetMode
     }
 
     unsigned char clamped_brightness = (brightness > 5) ? 5 : (unsigned char)brightness;
-    unsigned char clamped_speed      = (speed > MSI_SPEED_HIGH) ? MSI_SPEED_HIGH : (unsigned char)speed;
+    unsigned char clamped_speed      = (speed > MSI_SPEED_HIGH) ? (unsigned char)MSI_SPEED_HIGH : (unsigned char)speed;
     unsigned char flag               = (unsigned char)(((clamped_brightness & 0x07) << 2) | (clamped_speed & 0x03));
 
     if((setup_data[ARRAY_ROW(zone, 1)] != (unsigned char)mode) || (setup_data[ARRAY_ROW(zone, 15)] != flag))
@@ -513,14 +513,10 @@ bool MSIMotherboard761Controller::Update
 
     SendConfiguration();
 
-    if(!direct_mode)
-    {
-        return true;
-    }
-
     /*-----------------------------------------------------*\
-    | Only send changed zones on boards with JPIPE1 so     |
-    | updating onboard LEDs does not clear the headers.    |
+    | Only send 0x51 Per-LED frames for zones in Direct     |
+    | mode (0x09), and only changed zones on boards with    |
+    | JPIPE1 so updating onboard LEDs does not clear them.  |
     \*-----------------------------------------------------*/
     for(unsigned int i = 0; i < sizeof(packets) / sizeof(packets[0]); i++)
     {
@@ -535,7 +531,7 @@ bool MSIMotherboard761Controller::Update
                 break;
             }
         }
-        if(!zone_supported)
+        if(!zone_supported || !IsZoneDirectMode(packet->zone))
         {
             continue;
         }
@@ -831,6 +827,37 @@ void MSIMotherboard761Controller::SendConfiguration()
     setup_dirty = false;
 }
 
+void MSIMotherboard761Controller::SetZoneDirectMode
+    (
+    MSI_ZONE zone,
+    bool     mode
+    )
+{
+    if(!setup_data || (get_zone_setup_index(zone) < 0))
+    {
+        return;
+    }
+
+    if(mode)
+    {
+        unsigned char flag = 0x15;
+        if((get_zone_setup_index(zone) > 3)
+         && (zone != MSI_ZONE_JAF_2)
+         && (zone != MSI_ZONE_JAF_3)
+         && (zone != MSI_ZONE_JAF_4))
+        {
+            flag = 0x95;
+        }
+
+        if((setup_data[ARRAY_ROW(zone, 1)] != 0x09) || (setup_data[ARRAY_ROW(zone, 15)] != flag))
+        {
+            setup_data[ARRAY_ROW(zone, 1)]  = 0x09;
+            setup_data[ARRAY_ROW(zone, 15)] = flag;
+            setup_dirty                     = true;
+        }
+    }
+}
+
 void MSIMotherboard761Controller::SetDirectMode
     (
     bool mode
@@ -842,25 +869,8 @@ void MSIMotherboard761Controller::SetDirectMode
     {
         for(std::size_t i = 0; i < supported_zones->size(); i++)
         {
-            MSI_ZONE supp_zone = (*supported_zones)[i];
-            if(get_zone_setup_index(supp_zone) < 0)
-            {
-                continue;
-            }
-            setup_data[ARRAY_ROW(supp_zone, 1)] = 0x09;
-            if((get_zone_setup_index(supp_zone) > 3)
-             && (supp_zone != MSI_ZONE_JAF_2)
-             && (supp_zone != MSI_ZONE_JAF_3)
-             && (supp_zone != MSI_ZONE_JAF_4))
-            {
-                setup_data[ARRAY_ROW(supp_zone, 15)] = 0x95;
-            }
-            else
-            {
-                setup_data[ARRAY_ROW(supp_zone, 15)] = 0x15;
-            }
+            SetZoneDirectMode((*supported_zones)[i], true);
         }
-        setup_dirty = true;
         SendConfiguration();
     }
 
@@ -870,6 +880,18 @@ void MSIMotherboard761Controller::SetDirectMode
 bool MSIMotherboard761Controller::IsDirectModeActive()
 {
     return direct_mode;
+}
+
+bool MSIMotherboard761Controller::IsZoneDirectMode
+    (
+    MSI_ZONE zone
+    )
+{
+    if(!setup_data || (get_zone_setup_index(zone) < 0))
+    {
+        return false;
+    }
+    return (setup_data[ARRAY_ROW(zone, 1)] == 0x09);
 }
 
 size_t MSIMotherboard761Controller::GetMaxDirectLeds

@@ -29,9 +29,12 @@ public:
     void        DeviceUpdateSingleLED(int led);
 
     void        DeviceUpdateMode();
+    void        DeviceUpdateZoneMode(int zone);
     void        DeviceSaveMode();
 
 private:
+    const mode& GetEffectiveMode(int zone);
+    void        ApplyZoneMode(int zone);
     void        SetupModes();
     void        UpdateLed
         (

@@ -217,6 +217,11 @@ void RGBController_MSIMotherboard761::SetupZones()
             last_resizable_zone                         = zd->zone_type;
         }
 
+        if(zones[zone_idx].modes.empty())
+        {
+            zones[zone_idx].modes = modes;
+        }
+
         controller->SetZoneLEDCount(zone_description[zone_idx]->zone_type, zones[zone_idx].leds_count);
 
         if((zones[zone_idx].flags & ZONE_FLAG_MANUALLY_CONFIGURABLE_SIZE_EFFECTS_ONLY) == 0)
@@ -297,49 +302,84 @@ void RGBController_MSIMotherboard761::DeviceUpdateSingleLED
     controller->Update((modes[active_mode].flags & MODE_FLAG_AUTOMATIC_SAVE) != 0);
 }
 
-void RGBController_MSIMotherboard761::DeviceUpdateMode()
+const mode& RGBController_MSIMotherboard761::GetEffectiveMode(int zone)
 {
-    if(modes[active_mode].value == MSI_MODE_DIRECT_DUMMY)
+    if((zone >= 0) && ((std::size_t)zone < zones.size())
+     && (zones[zone].active_mode >= 0)
+     && ((std::size_t)zones[zone].active_mode < zones[zone].modes.size()))
     {
-        controller->SetDirectMode(true);
-        DeviceUpdateLEDs();
+        return zones[zone].modes[zones[zone].active_mode];
+    }
+    return modes[active_mode];
+}
+
+void RGBController_MSIMotherboard761::ApplyZoneMode(int zone)
+{
+    if((zone < 0) || ((std::size_t)zone >= zone_description.size()))
+    {
+        return;
+    }
+
+    const mode& m        = GetEffectiveMode(zone);
+    MSI_ZONE    msi_zone = zone_description[zone]->zone_type;
+
+    if(m.value == MSI_MODE_DIRECT_DUMMY)
+    {
+        controller->SetZoneDirectMode(msi_zone, true);
+        if((std::size_t)zone < zones.size())
+        {
+            for(int led_idx = (int)zones[zone].leds_count - 1; led_idx >= 0; led_idx--)
+            {
+                unsigned char red = RGBGetRValue(zones[zone].colors[led_idx]);
+                unsigned char grn = RGBGetGValue(zones[zone].colors[led_idx]);
+                unsigned char blu = RGBGetBValue(zones[zone].colors[led_idx]);
+                controller->SetLedColor(msi_zone, led_idx, red, grn, blu);
+            }
+        }
     }
     else
     {
-        controller->SetDirectMode(false);
+        bool           random     = (m.color_mode == MODE_COLORS_RANDOM);
+        MSI_MODE       mode_val   = (MSI_MODE)m.value;
+        MSI_SPEED      speed      = (MSI_SPEED)m.speed;
+        MSI_BRIGHTNESS brightness = (MSI_BRIGHTNESS)m.brightness;
+        unsigned char  red        = 0xFF;
+        unsigned char  grn        = 0x00;
+        unsigned char  blu        = 0x00;
 
-        bool           random     = modes[active_mode].color_mode == MODE_COLORS_RANDOM;
-        MSI_MODE       mode       = (MSI_MODE)modes[active_mode].value;
-        MSI_SPEED      speed      = (MSI_SPEED)modes[active_mode].speed;
-        MSI_BRIGHTNESS brightness = (MSI_BRIGHTNESS)modes[active_mode].brightness;
-
-        for(std::size_t zone_idx = 0; zone_idx < zone_description.size(); ++zone_idx)
+        if(((std::size_t)zone < zones.size()) && (zones[zone].leds_count > 0) && (zones[zone].colors != nullptr))
         {
-            MSI_ZONE      msi_zone = zone_description[zone_idx]->zone_type;
-            unsigned char red      = 0xFF;
-            unsigned char grn      = 0x00;
-            unsigned char blu      = 0x00;
-
-            if((zone_idx < zones.size()) && (zones[zone_idx].leds_count > 0) && (zones[zone_idx].colors != nullptr))
-            {
-                red = RGBGetRValue(zones[zone_idx].colors[0]);
-                grn = RGBGetGValue(zones[zone_idx].colors[0]);
-                blu = RGBGetBValue(zones[zone_idx].colors[0]);
-            }
-
-            controller->SetMode(msi_zone, mode, speed, brightness, random);
-            if(modes[active_mode].value == 0x06)
-            {
-                controller->SetZoneColor(msi_zone, red, grn, blu, 0xFF, 0xFF, 0xFF);
-            }
-            else
-            {
-                controller->SetZoneColor(msi_zone, red, grn, blu, red, grn, blu);
-            }
+            red = RGBGetRValue(zones[zone].colors[0]);
+            grn = RGBGetGValue(zones[zone].colors[0]);
+            blu = RGBGetBValue(zones[zone].colors[0]);
         }
 
-        controller->Update((modes[active_mode].flags & MODE_FLAG_AUTOMATIC_SAVE) != 0);
+        controller->SetMode(msi_zone, mode_val, speed, brightness, random);
+        if(m.value == 0x06)
+        {
+            controller->SetZoneColor(msi_zone, red, grn, blu, 0xFF, 0xFF, 0xFF);
+        }
+        else
+        {
+            controller->SetZoneColor(msi_zone, red, grn, blu, red, grn, blu);
+        }
     }
+}
+
+void RGBController_MSIMotherboard761::DeviceUpdateMode()
+{
+    for(std::size_t zone_idx = 0; zone_idx < zone_description.size(); ++zone_idx)
+    {
+        ApplyZoneMode((int)zone_idx);
+    }
+
+    controller->Update((modes[active_mode].flags & MODE_FLAG_AUTOMATIC_SAVE) != 0);
+}
+
+void RGBController_MSIMotherboard761::DeviceUpdateZoneMode(int zone)
+{
+    ApplyZoneMode(zone);
+    controller->Update((GetEffectiveMode(zone).flags & MODE_FLAG_AUTOMATIC_SAVE) != 0);
 }
 
 void RGBController_MSIMotherboard761::DeviceSaveMode()
@@ -371,11 +411,12 @@ void RGBController_MSIMotherboard761::UpdateLed
     int led
     )
 {
+    const mode&   m   = GetEffectiveMode(zone);
     unsigned char red = RGBGetRValue(zones[zone].colors[led]);
     unsigned char grn = RGBGetGValue(zones[zone].colors[led]);
     unsigned char blu = RGBGetBValue(zones[zone].colors[led]);
 
-    if(controller->IsDirectModeActive())
+    if(m.value == MSI_MODE_DIRECT_DUMMY)
     {
         controller->SetLedColor((MSI_ZONE)(zones[zone].leds[led].value), led, red, grn, blu);
     }
@@ -383,13 +424,13 @@ void RGBController_MSIMotherboard761::UpdateLed
     {
         if(led == 0)
         {
-            bool           random     = modes[active_mode].color_mode == MODE_COLORS_RANDOM;
-            MSI_MODE       mode       = (MSI_MODE)modes[active_mode].value;
-            MSI_SPEED      speed      = (MSI_SPEED)modes[active_mode].speed;
-            MSI_BRIGHTNESS brightness = (MSI_BRIGHTNESS)modes[active_mode].brightness;
+            bool           random     = (m.color_mode == MODE_COLORS_RANDOM);
+            MSI_MODE       mode_val   = (MSI_MODE)m.value;
+            MSI_SPEED      speed      = (MSI_SPEED)m.speed;
+            MSI_BRIGHTNESS brightness = (MSI_BRIGHTNESS)m.brightness;
 
-            controller->SetMode((MSI_ZONE)zones[zone].leds[led].value, mode, speed, brightness, random);
-            if(modes[active_mode].value == 0x06)
+            controller->SetMode((MSI_ZONE)zones[zone].leds[led].value, mode_val, speed, brightness, random);
+            if(m.value == 0x06)
             {
                 controller->SetZoneColor((MSI_ZONE)zones[zone].leds[led].value, red, grn, blu, 0xFF, 0xFF, 0xFF);
             }

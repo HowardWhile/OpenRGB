@@ -98,7 +98,17 @@ public:
                     bool mode
                     );
 
+    void        SetZoneDirectMode
+                    (
+                    MSI_ZONE zone,
+                    bool     mode
+                    );
+
     bool        IsDirectModeActive();
+    bool        IsZoneDirectMode
+                    (
+                    MSI_ZONE zone
+                    );
 
     size_t      GetMaxDirectLeds
                     (
