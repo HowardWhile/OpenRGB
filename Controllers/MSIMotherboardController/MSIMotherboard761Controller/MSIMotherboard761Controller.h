@@ -140,6 +140,7 @@ private:
     FeaturePacket_761* data;
     unsigned char*                                          setup_data;
     bool                                                    setup_dirty;
+    bool                                                    direct_mode;
     int                                                     numof_pipe1_leds;
 
     bool            ReadSettings();

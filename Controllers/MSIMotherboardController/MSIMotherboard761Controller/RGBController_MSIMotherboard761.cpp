@@ -302,11 +302,43 @@ void RGBController_MSIMotherboard761::DeviceUpdateMode()
     if(modes[active_mode].value == MSI_MODE_DIRECT_DUMMY)
     {
         controller->SetDirectMode(true);
+        DeviceUpdateLEDs();
     }
     else
     {
         controller->SetDirectMode(false);
-        DeviceUpdateLEDs();
+
+        bool           random     = modes[active_mode].color_mode == MODE_COLORS_RANDOM;
+        MSI_MODE       mode       = (MSI_MODE)modes[active_mode].value;
+        MSI_SPEED      speed      = (MSI_SPEED)modes[active_mode].speed;
+        MSI_BRIGHTNESS brightness = (MSI_BRIGHTNESS)modes[active_mode].brightness;
+
+        for(std::size_t zone_idx = 0; zone_idx < zone_description.size(); ++zone_idx)
+        {
+            MSI_ZONE      msi_zone = zone_description[zone_idx]->zone_type;
+            unsigned char red      = 0xFF;
+            unsigned char grn      = 0x00;
+            unsigned char blu      = 0x00;
+
+            if((zone_idx < zones.size()) && (zones[zone_idx].leds_count > 0) && (zones[zone_idx].colors != nullptr))
+            {
+                red = RGBGetRValue(zones[zone_idx].colors[0]);
+                grn = RGBGetGValue(zones[zone_idx].colors[0]);
+                blu = RGBGetBValue(zones[zone_idx].colors[0]);
+            }
+
+            controller->SetMode(msi_zone, mode, speed, brightness, random);
+            if(modes[active_mode].value == 0x06)
+            {
+                controller->SetZoneColor(msi_zone, red, grn, blu, 0xFF, 0xFF, 0xFF);
+            }
+            else
+            {
+                controller->SetZoneColor(msi_zone, red, grn, blu, red, grn, blu);
+            }
+        }
+
+        controller->Update((modes[active_mode].flags & MODE_FLAG_AUTOMATIC_SAVE) != 0);
     }
 }
 
@@ -321,6 +353,16 @@ void RGBController_MSIMotherboard761::SetupModes()
     {
         SetupMode("Direct",                 MSI_MODE_DIRECT_DUMMY,                  MODE_FLAG_HAS_PER_LED_COLOR);
     }
+
+    SetupMode("Off",                        (MSI_MODE)0x00,                         0);
+    SetupMode("Static",                     (MSI_MODE)0x02,                         MODE_FLAG_HAS_PER_LED_COLOR | MODE_FLAG_HAS_BRIGHTNESS);
+    SetupMode("Breathing",                  (MSI_MODE)0x04,                         MODE_FLAG_HAS_PER_LED_COLOR | MODE_FLAG_HAS_SPEED | MODE_FLAG_HAS_BRIGHTNESS);
+    SetupMode("Stack",                      (MSI_MODE)0x03,                         MODE_FLAG_HAS_PER_LED_COLOR | MODE_FLAG_HAS_SPEED | MODE_FLAG_HAS_BRIGHTNESS);
+    SetupMode("Sparkle",                    (MSI_MODE)0x06,                         MODE_FLAG_HAS_PER_LED_COLOR | MODE_FLAG_HAS_SPEED | MODE_FLAG_HAS_BRIGHTNESS);
+    SetupMode("Rainbow",                    (MSI_MODE)0x0A,                         MODE_FLAG_HAS_SPEED | MODE_FLAG_HAS_BRIGHTNESS);
+    SetupMode("Rainbow Wave",               (MSI_MODE)0x01,                         MODE_FLAG_HAS_SPEED | MODE_FLAG_HAS_BRIGHTNESS);
+    SetupMode("Rainbow Pulse",              (MSI_MODE)0x05,                         MODE_FLAG_HAS_SPEED | MODE_FLAG_HAS_BRIGHTNESS);
+    SetupMode("Rainbow Meteor",             (MSI_MODE)0x08,                         MODE_FLAG_HAS_SPEED | MODE_FLAG_HAS_BRIGHTNESS);
 }
 
 void RGBController_MSIMotherboard761::UpdateLed
@@ -347,7 +389,14 @@ void RGBController_MSIMotherboard761::UpdateLed
             MSI_BRIGHTNESS brightness = (MSI_BRIGHTNESS)modes[active_mode].brightness;
 
             controller->SetMode((MSI_ZONE)zones[zone].leds[led].value, mode, speed, brightness, random);
-            controller->SetZoneColor((MSI_ZONE)zones[zone].leds[led].value, red, grn, blu, red, grn, blu);
+            if(modes[active_mode].value == 0x06)
+            {
+                controller->SetZoneColor((MSI_ZONE)zones[zone].leds[led].value, red, grn, blu, 0xFF, 0xFF, 0xFF);
+            }
+            else
+            {
+                controller->SetZoneColor((MSI_ZONE)zones[zone].leds[led].value, red, grn, blu, red, grn, blu);
+            }
         }
     }
 }
@@ -393,15 +442,15 @@ void RGBController_MSIMotherboard761::SetupMode
 
     if(flags & MODE_FLAG_HAS_BRIGHTNESS)
     {
-        Mode.brightness      = MSI_BRIGHTNESS_LEVEL_100;
-        Mode.brightness_max  = MSI_BRIGHTNESS_LEVEL_100;
-        Mode.brightness_min  = MSI_BRIGHTNESS_OFF;
+        Mode.brightness      = 5;
+        Mode.brightness_max  = 5;
+        Mode.brightness_min  = 0;
     }
     else
     {
-        Mode.brightness      = MSI_BRIGHTNESS_LEVEL_100;
-        Mode.brightness_max  = MSI_BRIGHTNESS_LEVEL_100;
-        Mode.brightness_min  = MSI_BRIGHTNESS_LEVEL_100;
+        Mode.brightness      = 5;
+        Mode.brightness_max  = 5;
+        Mode.brightness_min  = 5;
     }
 
     modes.push_back(Mode);
