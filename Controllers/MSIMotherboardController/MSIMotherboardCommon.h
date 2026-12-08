@@ -43,6 +43,9 @@ enum MSI_ZONE
     MSI_ZONE_JARGB_1                                = 25,
     MSI_ZONE_JARGB_2                                = 26,
     MSI_ZONE_JARGB_3                                = 27,
+    MSI_ZONE_JAF_2                                  = 28,
+    MSI_ZONE_JAF_3                                  = 29,
+    MSI_ZONE_JAF_4                                  = 30,
 };
 
 enum MSI_MODE
@@ -269,6 +272,9 @@ struct FeaturePacket_761
     FeaturePacket_Zone_761 jargb2;
     FeaturePacket_Zone_761 jargb3;
     FeaturePacket_Zone_761 jaf;
+    FeaturePacket_Zone_761 jaf2;
+    FeaturePacket_Zone_761 jaf3;
+    FeaturePacket_Zone_761 jaf4;
     FeaturePacket_Zone_761 jpipe1;
 };
 

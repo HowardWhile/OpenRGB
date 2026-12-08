@@ -24,6 +24,9 @@ struct ZoneDescription
 const ZoneDescription led_zones[] =
 {
     ZoneDescription{ "JAF",         MSI_ZONE_JAF     },
+    ZoneDescription{ "JAF 2",       MSI_ZONE_JAF_2   },
+    ZoneDescription{ "JAF 3",       MSI_ZONE_JAF_3   },
+    ZoneDescription{ "JAF 4",       MSI_ZONE_JAF_4   },
     ZoneDescription{ "JARGB 1",     MSI_ZONE_JARGB_1 },
     ZoneDescription{ "JARGB 2",     MSI_ZONE_JARGB_2 },
     ZoneDescription{ "JARGB 3",     MSI_ZONE_JARGB_3 },
@@ -134,6 +137,9 @@ void RGBController_MSIMotherboard761::SetupZones()
         | This is a fixed size zone                         |
         \*-------------------------------------------------*/
         if(((zd->zone_type != MSI_ZONE_JAF)
+         && (zd->zone_type != MSI_ZONE_JAF_2)
+         && (zd->zone_type != MSI_ZONE_JAF_3)
+         && (zd->zone_type != MSI_ZONE_JAF_4)
          && (zd->zone_type != MSI_ZONE_JARGB_1)
          && (zd->zone_type != MSI_ZONE_JARGB_2)
          && (zd->zone_type != MSI_ZONE_JARGB_3)))

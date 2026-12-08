@@ -96,7 +96,7 @@ DetectedControllers DetectMSIMotherboardControllers(hid_device_info* info, const
 
             second_buffer[0] = 0x51;
 
-            size_t packet_length_new_attempt = hid_send_feature_report(dev, second_buffer, 761);
+            int packet_length_new_attempt = hid_send_feature_report(dev, second_buffer, sizeof(FeaturePacket_PerLED_761));
 
             if(packet_length_new_attempt > 0)
             {
@@ -237,6 +237,7 @@ REGISTER_HID_DETECTOR_PU("MSI Mystic Light MS_7E76",    DetectMSIMotherboardCont
 REGISTER_HID_DETECTOR_PU("MSI Mystic Light MS_7E80",    DetectMSIMotherboardControllers,   MSI_USB_VID,    0x7E80,   0x0001, 0x00);
 REGISTER_HID_DETECTOR_PU("MSI Mystic Light MS_7E81",    DetectMSIMotherboardControllers,   MSI_USB_VID,    0x7E81,   0x0001, 0x00);
 REGISTER_HID_DETECTOR_PU("MSI Mystic Light MS_7E86",    DetectMSIMotherboardControllers,   MSI_USB_VID,    0x7E86,   0x0001, 0x00);
+REGISTER_HID_DETECTOR_PU("MSI Mystic Light MS_921B",    DetectMSIMotherboardControllers,   MSI_USB_VID,    0x921B,   0xFF00, 0x01);
 REGISTER_HID_DETECTOR_PU("MSI Mystic Light MS_B926",    DetectMSIMotherboardControllers,   MSI_USB_VID,    0xB926,   0x0001, 0x00);
 
 // Detector for the set of common boards
